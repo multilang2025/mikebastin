@@ -110,16 +110,16 @@ class AISA_Tools {
 				'input_schema' => array(
 					'type'                 => 'object',
 					'properties'           => array(
-						'title'     => array( 'type' => 'string' ),
-						'content'   => array(
+						'title'          => array( 'type' => 'string' ),
+						'content'        => array(
 							'type'        => 'string',
 							'description' => 'HTML or block markup.',
 						),
-						'post_type' => array(
+						'post_type'      => array(
 							'type'        => 'string',
 							'description' => 'Any registered post type, e.g. post, page, product (default post).',
 						),
-						'language' => array(
+						'language'       => array(
 							'type'        => 'string',
 							'description' => 'WPML language code for the new post (e.g. es). Needs WPML.',
 						),
@@ -212,7 +212,10 @@ class AISA_Tools {
 					'type'                 => 'object',
 					'properties'           => array(
 						'id'       => array( 'type' => 'integer' ),
-						'language' => array( 'type' => 'string', 'description' => 'WPML language code, e.g. es.' ),
+						'language' => array(
+							'type'        => 'string',
+							'description' => 'WPML language code, e.g. es.',
+						),
 					),
 					'required'             => array( 'id', 'language' ),
 					'additionalProperties' => false,
@@ -2080,16 +2083,14 @@ class AISA_Tools {
 				return array( 'error' => "Its translation group already has post #{$other} in '{$lang}'." );
 			}
 		}
-		do_action( // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-			'wpml_set_element_language_details',
-			array(
-				'element_id'           => $id,
-				'element_type'         => $type,
-				'trid'                 => $trid ? $trid : false,
-				'language_code'        => $lang,
-				'source_language_code' => null,
-			)
+		$args = array(
+			'element_id'           => $id,
+			'element_type'         => $type,
+			'trid'                 => $trid ? $trid : false,
+			'language_code'        => $lang,
+			'source_language_code' => null,
 		);
+		do_action( 'wpml_set_element_language_details', $args ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		AISA_Audit_Log::record( 'set_post_language', $id, array( 'language' => $lang ) );
 		return array( 'language' => $lang );
 	}
@@ -2109,7 +2110,11 @@ class AISA_Tools {
 			return array( 'error' => "Source post #{$source_id} not found." );
 		}
 		$type     = 'post_' . $src->post_type;
-		$src_lang = apply_filters( 'wpml_element_language_code', null, array( 'element_id' => $source_id, 'element_type' => $type ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$src_args = array(
+			'element_id'   => $source_id,
+			'element_type' => $type,
+		);
+		$src_lang = apply_filters( 'wpml_element_language_code', null, $src_args ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		$trid     = apply_filters( 'wpml_element_trid', null, $source_id, $type ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		if ( ! $src_lang || ! $trid ) {
 			return array( 'error' => "Post #{$source_id} is not WPML-managed (is '{$src->post_type}' translatable in WPML settings?)." );
@@ -2147,32 +2152,39 @@ class AISA_Tools {
 		}
 		if ( ! $dry ) {
 			foreach ( $detach as $lang => $old ) {
-				do_action( // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-					'wpml_set_element_language_details',
-					array(
-						'element_id'           => $old,
-						'element_type'         => $type,
-						'trid'                 => false,
-						'language_code'        => $lang,
-						'source_language_code' => null,
-					)
+				$args = array(
+					'element_id'           => $old,
+					'element_type'         => $type,
+					'trid'                 => false,
+					'language_code'        => $lang,
+					'source_language_code' => null,
 				);
+				do_action( 'wpml_set_element_language_details', $args ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			}
 			foreach ( $plan as $lang => $tid ) {
-				do_action( // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-					'wpml_set_element_language_details',
+				$args = array(
+					'element_id'           => $tid,
+					'element_type'         => $type,
+					'trid'                 => $trid,
+					'language_code'        => $lang,
+					'source_language_code' => $src_lang,
+				);
+				do_action( 'wpml_set_element_language_details', $args ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+				AISA_Audit_Log::record(
+					'link_translations',
+					$tid,
 					array(
-						'element_id'           => $tid,
-						'element_type'         => $type,
-						'trid'                 => $trid,
-						'language_code'        => $lang,
-						'source_language_code' => $src_lang,
+						'source'   => $source_id,
+						'language' => $lang,
 					)
 				);
-				AISA_Audit_Log::record( 'link_translations', $tid, array( 'source' => $source_id, 'language' => $lang ) );
 			}
 		}
-		return array( 'source_language' => $src_lang, 'trid' => (int) $trid, 'plan' => $plan );
+		return array(
+			'source_language' => $src_lang,
+			'trid'            => (int) $trid,
+			'plan'            => $plan,
+		);
 	}
 
 	/**
@@ -2211,7 +2223,16 @@ class AISA_Tools {
 			return self::error( $r['error'] );
 		}
 		if ( $dry ) {
-			return array( 'content' => self::safe_json_encode( array( 'dry_run' => true, 'would_link' => $r['plan'], 'source_language' => $r['source_language'], 'trid' => $r['trid'] ) ) );
+			return array(
+				'content' => self::safe_json_encode(
+					array(
+						'dry_run'         => true,
+						'would_link'      => $r['plan'],
+						'source_language' => $r['source_language'],
+						'trid'            => $r['trid'],
+					)
+				),
+			);
 		}
 		return self::translations_result( $source_id );
 	}

@@ -123,7 +123,7 @@ class AISA_Pending_Ops {
 	/**
 	 * Expiry timestamp for an op created now, in UTC (MySQL format).
 	 *
-	 * expires_at is always UTC and always compared against time(). It used to
+	 * The expires_at column is always UTC and always compared against time(). It used to
 	 * be built from current_time( 'mysql' ) (site-local time) and then read
 	 * back as UTC, so a site behind UTC (e.g. UTC-4) wrote an expiry already
 	 * in the past and every approval was dead on arrival.
