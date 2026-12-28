@@ -171,7 +171,7 @@ class AISA_Approval_Queue {
 				'db_write_failed',
 				null,
 				array(
-					'sql' => $sql,
+					'sql'   => $sql,
 					'error' => $wpdb->last_error,
 				)
 			);
@@ -189,7 +189,7 @@ class AISA_Approval_Queue {
 			'db_write',
 			null,
 			array(
-				'sql' => $sql,
+				'sql'           => $sql,
 				'affected_rows' => (int) $affected,
 			)
 		);

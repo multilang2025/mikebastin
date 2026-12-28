@@ -242,7 +242,7 @@ class AISA_WPCLI {
 					return self::ok(
 						array(
 							'post_id' => $post_id,
-							'meta' => $all,
+							'meta'    => $all,
 						)
 					);
 				}
@@ -420,15 +420,15 @@ class AISA_WPCLI {
 					'wp_cli_option_patch',
 					null,
 					array(
-						'name' => $name,
+						'name'     => $name,
 						'key_path' => implode( '.', $path ),
 					)
 				);
 				return self::ok(
 					array(
-						'name' => $name,
+						'name'     => $name,
 						'key_path' => implode( '.', $path ),
-						'value' => $in['value'],
+						'value'    => $in['value'],
 					)
 				);
 
@@ -454,8 +454,8 @@ class AISA_WPCLI {
 				return self::ok(
 					array(
 						'post_id' => $post_id,
-						'key' => $meta_key,
-						'value' => $value,
+						'key'     => $meta_key,
+						'value'   => $value,
 					)
 				);
 
@@ -506,16 +506,16 @@ class AISA_WPCLI {
 					'wp_cli_post_meta_patch',
 					$post_id,
 					array(
-						'key' => $meta_key,
+						'key'      => $meta_key,
 						'key_path' => implode( '.', $path ),
 					)
 				);
 				return self::ok(
 					array(
-						'post_id' => $post_id,
-						'key' => $meta_key,
+						'post_id'  => $post_id,
+						'key'      => $meta_key,
 						'key_path' => implode( '.', $path ),
-						'value' => $in['value'],
+						'value'    => $in['value'],
 					)
 				);
 
@@ -656,7 +656,7 @@ class AISA_WPCLI {
 				'wp_cli_search_replace',
 				null,
 				array(
-					'old' => $old,
+					'old'          => $old,
 					'rows_changed' => $total_changed,
 				)
 			);
