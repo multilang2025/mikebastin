@@ -1,6 +1,6 @@
 <?php
 /**
- * wp-admin page where a human reviews and decides on queued db_write ops.
+ * The wp-admin page where a human reviews and decides on queued db_write ops.
  *
  * This is the only place an AISA_Pending_Ops row queued by db_write ever
  * actually touches the database -- AISA_Tools::db_write() only records the
@@ -132,7 +132,7 @@ class AISA_Approval_Queue {
 	}
 
 	/**
-	 * admin-post handler: approve one op and execute it immediately.
+	 * Admin-post handler: approve one op and execute it immediately.
 	 *
 	 * The nonce is namespaced per-token (not the fixed-action nonce
 	 * check_admin_referer() defaults to) so a stale, already-rendered
@@ -172,7 +172,14 @@ class AISA_Approval_Queue {
 					'error' => $wpdb->last_error,
 				)
 			);
-			AISA_Audit_Log::record( 'db_write_failed', null, array( 'sql' => $sql, 'error' => $wpdb->last_error ) );
+			AISA_Audit_Log::record(
+				'db_write_failed',
+				null,
+				array(
+					'sql'   => $sql,
+					'error' => $wpdb->last_error,
+				)
+			);
 			self::redirect( 'failed' );
 		}
 
@@ -183,12 +190,19 @@ class AISA_Approval_Queue {
 				'affected_rows' => (int) $affected,
 			)
 		);
-		AISA_Audit_Log::record( 'db_write', null, array( 'sql' => $sql, 'affected_rows' => (int) $affected ) );
+		AISA_Audit_Log::record(
+			'db_write',
+			null,
+			array(
+				'sql'           => $sql,
+				'affected_rows' => (int) $affected,
+			)
+		);
 		self::redirect( 'approved' );
 	}
 
 	/**
-	 * admin-post handler: deny one op. Nothing is executed.
+	 * Admin-post handler: deny one op. Nothing is executed.
 	 */
 	public static function handle_deny() {
 		$token = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
