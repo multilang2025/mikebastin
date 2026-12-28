@@ -1359,20 +1359,20 @@ class AISA_Tools {
 				'input_schema' => array(
 					'type'                 => 'object',
 					'properties'           => array(
-						'site'   => array(
+						'site'  => array(
 							'type'        => 'string',
 							'description' => 'Property ID, display name, or domain to query (default: this site). See ga_list_properties.',
 						),
-						'order'  => array(
+						'order' => array(
 							'type'        => 'string',
 							'enum'        => array( 'worst', 'best' ),
 							'description' => 'worst = lowest traffic first (default); best = highest first.',
 						),
-						'limit'  => array(
+						'limit' => array(
 							'type'        => 'integer',
 							'description' => 'Max pages to return (default 10, max 100).',
 						),
-						'days'   => array(
+						'days'  => array(
 							'type'        => 'integer',
 							'description' => 'How many days back to look, ending yesterday. Default 28, max 365.',
 						),
@@ -2010,11 +2010,11 @@ class AISA_Tools {
 				$trid
 			)
 		);
-		$map = array();
+		$map  = array();
 		foreach ( $rows as $row ) {
-			$eid           = (int) $row->element_id;
-			$sibling       = get_post( $eid );
-			$map[]         = array(
+			$eid     = (int) $row->element_id;
+			$sibling = get_post( $eid );
+			$map[]   = array(
 				'language' => $row->language_code,
 				'post_id'  => $eid,
 				'is_this'  => $eid === $id,
@@ -2022,7 +2022,14 @@ class AISA_Tools {
 				'status'   => $sibling ? $sibling->post_status : null,
 			);
 		}
-		return array( 'content' => wp_json_encode( array( 'trid' => (int) $trid, 'translations' => $map ) ) );
+		return array(
+			'content' => wp_json_encode(
+				array(
+					'trid'         => (int) $trid,
+					'translations' => $map,
+				)
+			),
+		);
 	}
 
 	/**
@@ -2126,7 +2133,7 @@ class AISA_Tools {
 				),
 			)
 		);
-		$data = array(
+		$data    = array(
 			'sources'     => $sources,
 			'url_to'      => $to,
 			'header_code' => $code,
@@ -2391,9 +2398,22 @@ class AISA_Tools {
 
 		if ( $is_select ) {
 			$blocked = array(
-				'INSERT', 'UPDATE', 'DELETE', 'DROP', 'ALTER', 'TRUNCATE',
-				'CREATE', 'GRANT', 'REVOKE', 'EXEC', 'EXECUTE',
-				'RENAME', 'REPLACE', 'LOAD', 'OUTFILE', 'DUMPFILE',
+				'INSERT',
+				'UPDATE',
+				'DELETE',
+				'DROP',
+				'ALTER',
+				'TRUNCATE',
+				'CREATE',
+				'GRANT',
+				'REVOKE',
+				'EXEC',
+				'EXECUTE',
+				'RENAME',
+				'REPLACE',
+				'LOAD',
+				'OUTFILE',
+				'DUMPFILE',
 			);
 			foreach ( $blocked as $keyword ) {
 				if ( preg_match( '/\b' . $keyword . '\b/', $normalized_literal_free ) ) {
@@ -2502,8 +2522,19 @@ class AISA_Tools {
 		}
 
 		$blocked = array(
-			'DROP', 'ALTER', 'TRUNCATE', 'CREATE', 'GRANT', 'REVOKE',
-			'EXEC', 'EXECUTE', 'RENAME', 'REPLACE', 'LOAD', 'OUTFILE', 'DUMPFILE',
+			'DROP',
+			'ALTER',
+			'TRUNCATE',
+			'CREATE',
+			'GRANT',
+			'REVOKE',
+			'EXEC',
+			'EXECUTE',
+			'RENAME',
+			'REPLACE',
+			'LOAD',
+			'OUTFILE',
+			'DUMPFILE',
 		);
 		foreach ( $blocked as $keyword ) {
 			if ( preg_match( '/\b' . $keyword . '\b/', $normalized_literal_free ) ) {
@@ -2590,7 +2621,7 @@ class AISA_Tools {
 			return self::error( 'A "pattern" to search for is required.' );
 		}
 		$case_sensitive = (bool) ( $in['case_sensitive'] ?? false );
-		$max_results     = min( max( 1, (int) ( $in['max_results'] ?? 20 ) ), 50 );
+		$max_results    = min( max( 1, (int) ( $in['max_results'] ?? 20 ) ), 50 );
 
 		$needle = preg_quote( $pattern, '/' );
 		$regex  = '/' . $needle . '/u' . ( $case_sensitive ? '' : 'i' );
@@ -2608,9 +2639,9 @@ class AISA_Tools {
 			if ( 1 !== $hit ) {
 				continue;
 			}
-			$byte_pos  = $m[0][1];
-			$line_len  = mb_strlen( $line );
-			$char_pos  = mb_strlen( substr( $line, 0, $byte_pos ) );
+			$byte_pos     = $m[0][1];
+			$line_len     = mb_strlen( $line );
+			$char_pos     = mb_strlen( substr( $line, 0, $byte_pos ) );
 			$window_start = 0;
 			if ( $line_len > 400 && $char_pos > 300 ) {
 				$window_start = min( max( 0, $char_pos - 100 ), $line_len - 400 );
@@ -2632,9 +2663,9 @@ class AISA_Tools {
 		return array(
 			'content' => self::safe_json_encode(
 				array(
-					'matches'      => $matches,
-					'total_lines'  => count( $lines ),
-					'truncated'    => $truncated,
+					'matches'     => $matches,
+					'total_lines' => count( $lines ),
+					'truncated'   => $truncated,
 				)
 			),
 		);
@@ -2736,7 +2767,7 @@ class AISA_Tools {
 	}
 
 	/**
-	 * preg_quote()d literal where straight and curly quotes match each other,
+	 * A preg_quote()d literal where straight and curly quotes match each other,
 	 * and & matches &amp; -- so a snippet copied from rendered HTML (where
 	 * WordPress has texturized quotes and entity-encoded &) still matches
 	 * against stored post_content typed with plain characters, and vice
@@ -2749,8 +2780,8 @@ class AISA_Tools {
 	 * @return string Regex fragment (no delimiters).
 	 */
 	private static function lenient_match_pattern( $str ) {
-		$single = "(?:'|\xE2\x80\x98|\xE2\x80\x99)";
-		$double = '(?:"|\xE2\x80\x9C|\xE2\x80\x9D)';
+		$single  = "(?:'|\xE2\x80\x98|\xE2\x80\x99)";
+		$double  = '(?:"|\xE2\x80\x9C|\xE2\x80\x9D)';
 		$pattern = strtr(
 			preg_quote( $str, '/' ),
 			array(
@@ -2896,7 +2927,7 @@ class AISA_Tools {
 			}
 			$count = $lenient_count;
 		}
-		$result      = wp_update_post(
+		$result = wp_update_post(
 			wp_slash(
 				array(
 					'ID'           => $id,
@@ -3044,8 +3075,8 @@ class AISA_Tools {
 			'failed'    => 0,
 		);
 		foreach ( $ids as $id ) {
-			$row               = self::bulk_replace_one_post( $id, $find, $replace, $replace_all );
-			$results[]         = $row;
+			$row                       = self::bulk_replace_one_post( $id, $find, $replace, $replace_all );
+			$results[]                 = $row;
 			$summary[ $row['status'] ] = ( $summary[ $row['status'] ] ?? 0 ) + 1;
 		}
 
@@ -3119,7 +3150,7 @@ class AISA_Tools {
 			);
 		}
 		AISA_Audit_Log::record( 'bulk_replace_in_posts', $id, array( 'find' => $find ) );
-		$row = array(
+		$row     = array(
 			'id'      => $id,
 			'status'  => 'succeeded',
 			'message' => $count > 1 ? "Replaced {$count} occurrences." : 'Replaced.',
@@ -3167,6 +3198,7 @@ class AISA_Tools {
 				// Best-effort: Elementor's internal file-manager API can change
 				// between versions; a failure here shouldn't block the other
 				// cache layers from being flushed.
+				unset( $e );
 			}
 		}
 
@@ -3181,7 +3213,7 @@ class AISA_Tools {
 		}
 
 		if ( defined( 'LSCWP_V4' ) ) {
-			do_action( 'litespeed_purge_all' );
+			do_action( 'litespeed_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party LiteSpeed hook
 			$flushed[] = 'litespeed_cache';
 		}
 
@@ -3789,9 +3821,11 @@ class AISA_Tools {
 		$raw     = trim( (string) ( $in['page'] ?? '' ) );
 		$post_id = self::resolve_page_post_id( $raw );
 		if ( ! $post_id ) {
-			return self::error( '' === $raw
+			return self::error(
+				'' === $raw
 				? 'Provide a page: a post/page ID, full URL, or path like "/my-page/".'
-				: sprintf( 'Could not find a page matching "%s".', $raw ) );
+				: sprintf( 'Could not find a page matching "%s".', $raw )
+			);
 		}
 
 		$post_result = self::get_post( array( 'id' => $post_id ) );
@@ -3809,13 +3843,13 @@ class AISA_Tools {
 				'country' => $country,
 			)
 		);
-		$site_metrics = empty( $site_metrics_result['is_error'] )
+		$site_metrics        = empty( $site_metrics_result['is_error'] )
 			? json_decode( $site_metrics_result['content'], true )
 			: null;
 
 		$competitor_target = trim( (string) ( $in['competitor'] ?? '' ) );
 		$competitor_source = 'specified';
-		$other_competitors  = null;
+		$other_competitors = null;
 
 		if ( '' === $competitor_target ) {
 			$competitors_result = self::ahrefs_organic_competitors(
@@ -3844,7 +3878,7 @@ class AISA_Tools {
 				'country' => $country,
 			)
 		);
-		$competitor_metrics = empty( $competitor_metrics_result['is_error'] )
+		$competitor_metrics        = empty( $competitor_metrics_result['is_error'] )
 			? json_decode( $competitor_metrics_result['content'], true )
 			: array( 'error' => $competitor_metrics_result['content'] ?? 'unavailable' );
 
@@ -3856,7 +3890,7 @@ class AISA_Tools {
 				'country' => $country,
 			)
 		);
-		$competitor_top_pages = array();
+		$competitor_top_pages        = array();
 		if ( empty( $competitor_top_pages_result['is_error'] ) ) {
 			$decoded              = json_decode( $competitor_top_pages_result['content'], true );
 			$competitor_top_pages = $decoded['pages'] ?? array();
@@ -3993,10 +4027,10 @@ class AISA_Tools {
 		return array(
 			'content' => self::safe_json_encode(
 				array(
-					'order'       => $order,
-					'metric'      => $metric,
-					'date_range'  => array( $start, $end ),
-					'pages'       => array_slice( $pages, 0, $limit ),
+					'order'      => $order,
+					'metric'     => $metric,
+					'date_range' => array( $start, $end ),
+					'pages'      => array_slice( $pages, 0, $limit ),
 				)
 			),
 		);
@@ -4096,7 +4130,7 @@ class AISA_Tools {
 		foreach ( self::gsc_page_url_variants( $permalink ) as $variant ) {
 			$rows = AISA_Gsc_Client::query(
 				array(
-					'dimensions'           => array( 'query' ),
+					'dimensions'            => array( 'query' ),
 					'dimensionFilterGroups' => array(
 						array(
 							'filters' => array(
@@ -4108,9 +4142,9 @@ class AISA_Tools {
 							),
 						),
 					),
-					'startDate'            => $start,
-					'endDate'              => $end,
-					'rowLimit'             => 1000,
+					'startDate'             => $start,
+					'endDate'               => $end,
+					'rowLimit'              => 1000,
 				),
 				$property
 			);
@@ -4140,10 +4174,10 @@ class AISA_Tools {
 		return array(
 			'content' => self::safe_json_encode(
 				array(
-					'page'              => $matched,
-					'no_matching_rows'  => empty( $queries ),
-					'date_range'        => array( $start, $end ),
-					'queries'           => $queries,
+					'page'             => $matched,
+					'no_matching_rows' => empty( $queries ),
+					'date_range'       => array( $start, $end ),
+					'queries'          => $queries,
 				)
 			),
 		);
@@ -4203,7 +4237,7 @@ class AISA_Tools {
 		// Aggregate: same page filter, but with NO dimensions -- GSC then
 		// rolls every matching row up into a single totals row instead of
 		// splitting by query.
-		$agg_rows = AISA_Gsc_Client::query(
+		$agg_rows  = AISA_Gsc_Client::query(
 			array(
 				'dimensionFilterGroups' => array(
 					array(
@@ -4216,9 +4250,9 @@ class AISA_Tools {
 						),
 					),
 				),
-				'startDate'            => $start,
-				'endDate'              => $end,
-				'rowLimit'             => 1,
+				'startDate'             => $start,
+				'endDate'               => $end,
+				'rowLimit'              => 1,
 			),
 			$property
 		);
@@ -4240,12 +4274,12 @@ class AISA_Tools {
 		return array(
 			'content' => self::safe_json_encode(
 				array(
-					'page'                 => $matched_permalink,
-					'page_meta'            => $page_meta,
-					'no_matching_rows'     => $queries_decoded['no_matching_rows'] ?? false,
-					'date_range'           => array( $start, $end ),
+					'page'                  => $matched_permalink,
+					'page_meta'             => $page_meta,
+					'no_matching_rows'      => $queries_decoded['no_matching_rows'] ?? false,
+					'date_range'            => array( $start, $end ),
 					'aggregate_performance' => $aggregate,
-					'queries'              => $queries_decoded['queries'] ?? array(),
+					'queries'               => $queries_decoded['queries'] ?? array(),
 				)
 			),
 		);
@@ -4295,7 +4329,7 @@ class AISA_Tools {
 	 * @return array List of associative rows.
 	 */
 	private static function flatten_ga_report( array $report ) {
-		$dim_names = array_map(
+		$dim_names    = array_map(
 			static function ( $h ) {
 				return $h['name'] ?? '';
 			},
@@ -4386,9 +4420,9 @@ class AISA_Tools {
 		return array(
 			'content' => self::safe_json_encode(
 				array(
-					'date_range'      => array( $start, $end ),
-					'totals'          => $totals,
-					'by_channel'      => $by_channel,
+					'date_range' => array( $start, $end ),
+					'totals'     => $totals,
+					'by_channel' => $by_channel,
 				)
 			),
 		);
@@ -4438,8 +4472,8 @@ class AISA_Tools {
 				),
 				'orderBys'   => array(
 					array(
-						'metric'    => array( 'metricName' => 'sessions' ),
-						'desc'      => ( 'best' === $order ),
+						'metric' => array( 'metricName' => 'sessions' ),
+						'desc'   => ( 'best' === $order ),
 					),
 				),
 				'limit'      => $limit,

@@ -232,11 +232,19 @@ class AISA_WPCLI {
 					// truncated so a huge serialized blob doesn't blow the response).
 					$all = get_post_meta( $post_id );
 					foreach ( $all as $key => $values ) {
-						$all[ $key ] = array_map( function ( $v ) {
-							return strlen( $v ) > 300 ? substr( $v, 0, 300 ) . '...[truncated]' : $v;
-						}, $values );
+						$all[ $key ] = array_map(
+							function ( $v ) {
+								return strlen( $v ) > 300 ? substr( $v, 0, 300 ) . '...[truncated]' : $v;
+							},
+							$values
+						);
 					}
-					return self::ok( array( 'post_id' => $post_id, 'meta' => $all ) );
+					return self::ok(
+						array(
+							'post_id' => $post_id,
+							'meta'    => $all,
+						)
+					);
 				}
 				$value = get_post_meta( $post_id, $meta_key, true );
 				if ( '' === $value ) {
@@ -386,9 +394,12 @@ class AISA_WPCLI {
 				if ( ! is_array( $current ) && ! is_object( $current ) ) {
 					return self::error( 'Option "' . $name . '" is a plain scalar; use command="option", action="update" instead.' );
 				}
-				$path = array_filter( explode( '.', (string) ( $in['key_path'] ?? '' ) ), function ( $seg ) {
-					return '' !== $seg;
-				} );
+				$path = array_filter(
+					explode( '.', (string) ( $in['key_path'] ?? '' ) ),
+					function ( $seg ) {
+						return '' !== $seg;
+					}
+				);
 				if ( empty( $path ) ) {
 					return self::error( 'A "key_path" is required, e.g. "telephone" or "nested.field".' );
 				}
@@ -405,8 +416,21 @@ class AISA_WPCLI {
 				if ( maybe_serialize( $stored ) !== maybe_serialize( $patched ) ) {
 					return self::error( 'Could not patch option "' . $name . '" -- the stored value does not match. A pre_update_option filter may have rejected the write.' );
 				}
-				AISA_Audit_Log::record( 'wp_cli_option_patch', null, array( 'name' => $name, 'key_path' => implode( '.', $path ) ) );
-				return self::ok( array( 'name' => $name, 'key_path' => implode( '.', $path ), 'value' => $in['value'] ) );
+				AISA_Audit_Log::record(
+					'wp_cli_option_patch',
+					null,
+					array(
+						'name'     => $name,
+						'key_path' => implode( '.', $path ),
+					)
+				);
+				return self::ok(
+					array(
+						'name'     => $name,
+						'key_path' => implode( '.', $path ),
+						'value'    => $in['value'],
+					)
+				);
 
 			case 'post meta_update':
 				if ( ! current_user_can( 'edit_posts' ) ) {
@@ -427,7 +451,13 @@ class AISA_WPCLI {
 				$value = sanitize_text_field( (string) ( $in['value'] ?? '' ) );
 				update_post_meta( $post_id, $meta_key, $value );
 				AISA_Audit_Log::record( 'wp_cli_post_meta_update', $post_id, array( 'key' => $meta_key ) );
-				return self::ok( array( 'post_id' => $post_id, 'key' => $meta_key, 'value' => $value ) );
+				return self::ok(
+					array(
+						'post_id' => $post_id,
+						'key'     => $meta_key,
+						'value'   => $value,
+					)
+				);
 
 			case 'post meta_patch':
 				if ( ! current_user_can( 'edit_posts' ) ) {
@@ -445,9 +475,12 @@ class AISA_WPCLI {
 				if ( '' === $current || ! ( is_array( $current ) || is_object( $current ) ) ) {
 					return self::error( 'Meta key "' . $meta_key . '" is empty or not a structured (array) value; use command="post", action="meta_update" instead.' );
 				}
-				$path = array_filter( explode( '.', (string) ( $in['key_path'] ?? '' ) ), function ( $seg ) {
-					return '' !== $seg;
-				} );
+				$path = array_filter(
+					explode( '.', (string) ( $in['key_path'] ?? '' ) ),
+					function ( $seg ) {
+						return '' !== $seg;
+					}
+				);
 				if ( empty( $path ) ) {
 					return self::error( 'A "key_path" is required, e.g. "number" or "nested.field".' );
 				}
@@ -469,8 +502,22 @@ class AISA_WPCLI {
 				if ( maybe_serialize( $stored ) !== maybe_serialize( $patched ) ) {
 					return self::error( 'Could not patch meta "' . $meta_key . '" on post ' . $post_id . ' -- the stored value does not match.' );
 				}
-				AISA_Audit_Log::record( 'wp_cli_post_meta_patch', $post_id, array( 'key' => $meta_key, 'key_path' => implode( '.', $path ) ) );
-				return self::ok( array( 'post_id' => $post_id, 'key' => $meta_key, 'key_path' => implode( '.', $path ), 'value' => $in['value'] ) );
+				AISA_Audit_Log::record(
+					'wp_cli_post_meta_patch',
+					$post_id,
+					array(
+						'key'      => $meta_key,
+						'key_path' => implode( '.', $path ),
+					)
+				);
+				return self::ok(
+					array(
+						'post_id'  => $post_id,
+						'key'      => $meta_key,
+						'key_path' => implode( '.', $path ),
+						'value'    => $in['value'],
+					)
+				);
 
 			case 'search replace':
 				if ( ! current_user_can( 'manage_options' ) ) {
@@ -605,7 +652,14 @@ class AISA_WPCLI {
 		}
 
 		if ( ! $dry_run && $total_changed > 0 ) {
-			AISA_Audit_Log::record( 'wp_cli_search_replace', null, array( 'old' => $old, 'rows_changed' => $total_changed ) );
+			AISA_Audit_Log::record(
+				'wp_cli_search_replace',
+				null,
+				array(
+					'old'          => $old,
+					'rows_changed' => $total_changed,
+				)
+			);
 			wp_cache_flush();
 		}
 
