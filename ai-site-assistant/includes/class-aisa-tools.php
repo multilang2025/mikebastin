@@ -2022,7 +2022,14 @@ class AISA_Tools {
 				'status'   => $sibling ? $sibling->post_status : null,
 			);
 		}
-		return array( 'content' => wp_json_encode( array( 'trid' => (int) $trid, 'translations' => $map ) ) );
+		return array(
+			'content' => wp_json_encode(
+				array(
+					'trid' => (int) $trid,
+					'translations' => $map,
+				)
+			),
+		);
 	}
 
 	/**
@@ -2391,9 +2398,22 @@ class AISA_Tools {
 
 		if ( $is_select ) {
 			$blocked = array(
-				'INSERT', 'UPDATE', 'DELETE', 'DROP', 'ALTER', 'TRUNCATE',
-				'CREATE', 'GRANT', 'REVOKE', 'EXEC', 'EXECUTE',
-				'RENAME', 'REPLACE', 'LOAD', 'OUTFILE', 'DUMPFILE',
+				'INSERT',
+				'UPDATE',
+				'DELETE',
+				'DROP',
+				'ALTER',
+				'TRUNCATE',
+				'CREATE',
+				'GRANT',
+				'REVOKE',
+				'EXEC',
+				'EXECUTE',
+				'RENAME',
+				'REPLACE',
+				'LOAD',
+				'OUTFILE',
+				'DUMPFILE',
 			);
 			foreach ( $blocked as $keyword ) {
 				if ( preg_match( '/\b' . $keyword . '\b/', $normalized_literal_free ) ) {
@@ -2502,8 +2522,19 @@ class AISA_Tools {
 		}
 
 		$blocked = array(
-			'DROP', 'ALTER', 'TRUNCATE', 'CREATE', 'GRANT', 'REVOKE',
-			'EXEC', 'EXECUTE', 'RENAME', 'REPLACE', 'LOAD', 'OUTFILE', 'DUMPFILE',
+			'DROP',
+			'ALTER',
+			'TRUNCATE',
+			'CREATE',
+			'GRANT',
+			'REVOKE',
+			'EXEC',
+			'EXECUTE',
+			'RENAME',
+			'REPLACE',
+			'LOAD',
+			'OUTFILE',
+			'DUMPFILE',
 		);
 		foreach ( $blocked as $keyword ) {
 			if ( preg_match( '/\b' . $keyword . '\b/', $normalized_literal_free ) ) {
@@ -2736,7 +2767,7 @@ class AISA_Tools {
 	}
 
 	/**
-	 * preg_quote()d literal where straight and curly quotes match each other,
+	 * A preg_quote()d literal where straight and curly quotes match each other,
 	 * and & matches &amp; -- so a snippet copied from rendered HTML (where
 	 * WordPress has texturized quotes and entity-encoded &) still matches
 	 * against stored post_content typed with plain characters, and vice
@@ -3167,6 +3198,7 @@ class AISA_Tools {
 				// Best-effort: Elementor's internal file-manager API can change
 				// between versions; a failure here shouldn't block the other
 				// cache layers from being flushed.
+				unset( $e );
 			}
 		}
 
@@ -3789,9 +3821,11 @@ class AISA_Tools {
 		$raw     = trim( (string) ( $in['page'] ?? '' ) );
 		$post_id = self::resolve_page_post_id( $raw );
 		if ( ! $post_id ) {
-			return self::error( '' === $raw
+			return self::error(
+				'' === $raw
 				? 'Provide a page: a post/page ID, full URL, or path like "/my-page/".'
-				: sprintf( 'Could not find a page matching "%s".', $raw ) );
+				: sprintf( 'Could not find a page matching "%s".', $raw )
+			);
 		}
 
 		$post_result = self::get_post( array( 'id' => $post_id ) );

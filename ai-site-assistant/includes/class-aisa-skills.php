@@ -112,7 +112,7 @@ class AISA_Skills {
 				. 'similar content-bearing module) pair -- never touch a shortcode tag itself or its '
 				. 'attributes (_builder_version, global_colors_info, background_layout, module IDs, etc.), '
 				. 'and never delete/add a section/row/column tag unless the user explicitly asked to '
-				. "remove that whole block. replace_in_post/append_to_post/bulk_replace_in_posts warn when "
+				. 'remove that whole block. replace_in_post/append_to_post/bulk_replace_in_posts warn when '
 				. 'the touched text looks like it crosses one of these boundaries -- treat that warning as '
 				. 'a reason to re-check your find/replace strings before trusting the result, not something '
 				. 'to ignore. After a Divi edit, call get_page_html on the same post to verify the page '
@@ -189,7 +189,7 @@ class AISA_Skills {
 				. 'genuinely off-target or blocked by a safety filter.',
 			'db_admin'         => 'DATABASE QUERIES (db_query): the escape hatch for data no purpose-built tool '
 				. 'covers -- a form plugin\'s entries, WooCommerce order meta, or any other plugin\'s custom '
-				. "table. SELECT/DESCRIBE/SHOW/EXPLAIN SELECT only; there is no write path. Use \"{prefix}\" "
+				. 'table. SELECT/DESCRIBE/SHOW/EXPLAIN SELECT only; there is no write path. Use "{prefix}" '
 				. "instead of guessing the table prefix. If you don't already know a table's columns, run "
 				. 'DESCRIBE {prefix}tablename first rather than guessing column names -- schema-read '
 				. 'commands are free and always allowed.'
@@ -251,7 +251,7 @@ class AISA_Skills {
 				. 'Cache, LiteSpeed Cache, WP Super Cache, WP Fastest Cache, or SiteGround Optimizer -- '
 				. 'flush_caches detects and flushes whichever is actually active) catches up. Spot-check a '
 				. 'couple of the changed pages with get_page_html afterward to confirm the fix is actually '
-				. "visible, especially on a Divi or Elementor page (see the page_builders skill).",
+				. 'visible, especially on a Divi or Elementor page (see the page_builders skill).',
 			'ga_intelligence'  => 'GOOGLE ANALYTICS (GA4): use these when the user asks about actual VISITOR '
 				. 'behavior -- traffic volume, where visitors came from, engagement, conversions -- as '
 				. 'opposed to search-ranking questions (gsc_intelligence) or Ahrefs\' traffic ESTIMATES '
@@ -538,5 +538,4 @@ class AISA_Skills {
 
 		return null;
 	}
-	
 }
