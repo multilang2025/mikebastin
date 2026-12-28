@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
 class AISA_Pending_Ops {
 
 	/** How long an unanswered op stays approvable before it expires. */
-	const TTL_SECONDS = 10 * MINUTE_IN_SECONDS;
+	const TTL_SECONDS = 30 * MINUTE_IN_SECONDS;
 
 	/** Option key tracking which plugin version last ran install(). */
 	const DB_VERSION_OPTION = 'aisa_pending_ops_db_version';
@@ -96,6 +96,7 @@ class AISA_Pending_Ops {
 		// AISA_GSC_Client::get_auth_url()'s OAuth state token.
 		$token = wp_generate_password( 32, false );
 		$now   = current_time( 'mysql' );
+		$exp   = self::expiry_from_now();
 
 		$wpdb->insert(
 			self::table(),
@@ -107,7 +108,7 @@ class AISA_Pending_Ops {
 				'status'     => 'pending',
 				'user_id'    => get_current_user_id(),
 				'created_at' => $now,
-				'expires_at' => gmdate( 'Y-m-d H:i:s', strtotime( $now ) + self::TTL_SECONDS ),
+				'expires_at' => $exp,
 			),
 			array( '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' )
 		);
@@ -115,7 +116,32 @@ class AISA_Pending_Ops {
 		return array(
 			'token'       => $token,
 			'approve_url' => self::approval_url( $token ),
+			'expires_at'  => gmdate( 'c', strtotime( $exp . ' UTC' ) ),
 		);
+	}
+
+	/**
+	 * Expiry timestamp for an op created now, in UTC (MySQL format).
+	 *
+	 * expires_at is always UTC and always compared against time(). It used to
+	 * be built from current_time( 'mysql' ) (site-local time) and then read
+	 * back as UTC, so a site behind UTC (e.g. UTC-4) wrote an expiry already
+	 * in the past and every approval was dead on arrival.
+	 *
+	 * @return string Y-m-d H:i:s in UTC.
+	 */
+	public static function expiry_from_now() {
+		return gmdate( 'Y-m-d H:i:s', time() + self::TTL_SECONDS );
+	}
+
+	/**
+	 * Whether a stored expires_at (UTC, MySQL format) has passed.
+	 *
+	 * @param string $expires_at Value of the expires_at column.
+	 * @return bool
+	 */
+	public static function is_past( $expires_at ) {
+		return strtotime( $expires_at . ' UTC' ) < time();
 	}
 
 	/**
@@ -134,7 +160,7 @@ class AISA_Pending_Ops {
 			return null;
 		}
 
-		if ( 'pending' === $row->status && strtotime( $row->expires_at ) < time() ) {
+		if ( 'pending' === $row->status && self::is_past( $row->expires_at ) ) {
 			self::set_status( $token, 'expired' );
 			$row->status = 'expired';
 		}
@@ -213,7 +239,7 @@ class AISA_Pending_Ops {
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE status = 'pending' ORDER BY id DESC", $table ) );
 
 		foreach ( $rows as $row ) {
-			if ( strtotime( $row->expires_at ) < time() ) {
+			if ( self::is_past( $row->expires_at ) ) {
 				self::set_status( $row->token, 'expired' );
 				$row->status = 'expired';
 			}

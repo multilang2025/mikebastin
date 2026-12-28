@@ -75,6 +75,8 @@ class AISA_Approval_Queue {
 				<div class="notice notice-info is-dismissible"><p><?php esc_html_e( 'Denied. Nothing was changed.', 'ai-site-assistant' ); ?></p></div>
 			<?php elseif ( 'failed' === $notice ) : ?>
 				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Approved, but the statement failed -- see the Approval Log for the error.', 'ai-site-assistant' ); ?></p></div>
+			<?php elseif ( 'expired' === $notice ) : ?>
+				<div class="notice notice-warning is-dismissible"><p><?php esc_html_e( 'That operation expired before it was decided. Nothing was changed; ask the assistant to queue it again.', 'ai-site-assistant' ); ?></p></div>
 			<?php elseif ( 'gone' === $notice ) : ?>
 				<div class="notice notice-warning is-dismissible"><p><?php esc_html_e( 'That operation was already decided, or expired, or does not exist.', 'ai-site-assistant' ); ?></p></div>
 			<?php endif; ?>
@@ -105,7 +107,7 @@ class AISA_Approval_Queue {
 								<td><?php echo esc_html( $user ? $user->user_login : '#' . (int) $row->user_id ); ?></td>
 								<td><?php echo esc_html( $row->summary ); ?></td>
 								<td><code style="white-space: pre-wrap; word-break: break-word;"><?php echo esc_html( $sql ); ?></code></td>
-								<td><?php echo esc_html( $row->expires_at ); ?></td>
+								<td><?php echo esc_html( get_date_from_gmt( $row->expires_at ) ); ?></td>
 								<td>
 									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block; margin-right: 6px;">
 										<input type="hidden" name="action" value="aisa_approve_op" />
@@ -146,6 +148,9 @@ class AISA_Approval_Queue {
 		}
 
 		$op = AISA_Pending_Ops::get( $token );
+		if ( $op && 'expired' === $op->status ) {
+			self::redirect( 'expired' );
+		}
 		if ( ! $op || 'pending' !== $op->status ) {
 			self::redirect( 'gone' );
 		}
@@ -205,7 +210,7 @@ class AISA_Approval_Queue {
 	/**
 	 * Redirect back to the queue page with a one-off result notice.
 	 *
-	 * @param string $notice One of 'approved', 'denied', 'failed', 'gone'.
+	 * @param string $notice One of 'approved', 'denied', 'failed', 'expired', 'gone'.
 	 */
 	private static function redirect( $notice ) {
 		wp_safe_redirect( admin_url( 'admin.php?page=aisa-approvals&aisa_notice=' . $notice ) );

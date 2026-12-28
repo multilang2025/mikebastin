@@ -3,7 +3,7 @@ Contributors: betranslated
 Tags: ai, claude, content, assistant
 Requires at least: 6.3
 Requires PHP: 8.1
-Stable tag: 2.8.4
+Stable tag: 2.8.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -157,6 +157,9 @@ Tips:
   gate on more precisely.
 
 == Changelog ==
+= 2.8.5 =
+* Fix (#129): db_write approvals no longer expire at once on sites whose timezone is behind UTC. The expiry was built from the site-local clock but read back as UTC; it is now UTC on both sides. Approvals stay valid 30 minutes (was 10), db_write returns expires_at, check_approval_status returns expires_at plus a plain-language meaning (expired without a click vs denied vs approved-but-failed), and the approval page says when an op expired.
+* New tools: set_post_language and link_translations (WPML API, dry_run, refuses to overwrite an existing language unless told). create_post accepts any registered post type (e.g. product) plus language and translation_of.
 = 2.8.4 =
 * The bridge's hosted-URL placeholder in the "Connect the AISA Bridge" field now points at the current bridge address instead of the old betranslated.us one, which went dark after that site moved to Vercel (the PHP bridge now runs on a VPS instead). No functional change for already-connected sites -- the saved bridge_url is only reused if "Connect" is clicked again.
 = 2.8.3 =

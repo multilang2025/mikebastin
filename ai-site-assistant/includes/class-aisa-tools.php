@@ -117,7 +117,15 @@ class AISA_Tools {
 						),
 						'post_type' => array(
 							'type'        => 'string',
-							'description' => 'post or page (default post).',
+							'description' => 'Any registered post type, e.g. post, page, product (default post).',
+						),
+						'language' => array(
+							'type'        => 'string',
+							'description' => 'WPML language code for the new post (e.g. es). Needs WPML.',
+						),
+						'translation_of' => array(
+							'type'        => 'integer',
+							'description' => 'With "language": link the new post as the translation of this post ID.',
 						),
 					),
 					'required'             => array( 'title', 'content' ),
@@ -192,6 +200,43 @@ class AISA_Tools {
 						'id' => array( 'type' => 'integer' ),
 					),
 					'required'             => array( 'id' ),
+					'additionalProperties' => false,
+				),
+			),
+			array(
+				'name'         => 'set_post_language',
+				'description'  => 'Set the WPML language of a post through WPML\'s own API (hooks and caches run). '
+					. 'Keeps the post\'s current translation group; refuses if that group already has a '
+					. 'post in the target language. To link translations use link_translations. Needs WPML.',
+				'input_schema' => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'id'       => array( 'type' => 'integer' ),
+						'language' => array( 'type' => 'string', 'description' => 'WPML language code, e.g. es.' ),
+					),
+					'required'             => array( 'id', 'language' ),
+					'additionalProperties' => false,
+				),
+			),
+			array(
+				'name'         => 'link_translations',
+				'description'  => 'Link existing posts as WPML translations of a source post in one call '
+					. '(language, shared trid and source language) via WPML\'s API, for any translatable post type. '
+					. 'Refuses if the group already has a different post in a language unless overwrite is true '
+					. '(the old post is then detached into its own group). Use dry_run first. Returns the '
+					. 'resulting group like get_post_translations. Does not copy WPML-synced fields.',
+				'input_schema' => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'source_id'    => array( 'type' => 'integer' ),
+						'translations' => array(
+							'type'        => 'object',
+							'description' => 'Language code to post ID, e.g. {"es":158906,"fr":158907}.',
+						),
+						'overwrite'    => array( 'type' => 'boolean' ),
+						'dry_run'      => array( 'type' => 'boolean' ),
+					),
+					'required'             => array( 'source_id', 'translations' ),
 					'additionalProperties' => false,
 				),
 			),
@@ -1434,6 +1479,8 @@ class AISA_Tools {
 			'update_post',
 			'publish_post',
 			'trash_post',
+			'set_post_language',
+			'link_translations',
 			'manage_redirect',
 			'replace_in_elementor',
 			'set_elementor_data',
@@ -1477,6 +1524,10 @@ class AISA_Tools {
 				return self::trash_post( $input );
 			case 'get_post_translations':
 				return self::get_post_translations( $input );
+			case 'set_post_language':
+				return self::set_post_language( $input );
+			case 'link_translations':
+				return self::link_translations( $input );
 			case 'list_redirects':
 				return self::list_redirects( $input );
 			case 'manage_redirect':
@@ -1733,6 +1784,17 @@ class AISA_Tools {
 		if ( ! current_user_can( 'edit_posts' ) ) {
 			return self::error( 'Permission denied.' );
 		}
+		if ( ! post_type_exists( $type ) ) {
+			return self::error( "Unknown post type: {$type}." );
+		}
+		$lang      = sanitize_key( $in['language'] ?? '' );
+		$source_id = (int) ( $in['translation_of'] ?? 0 );
+		if ( ( '' !== $lang || $source_id ) && ! defined( 'ICL_SITEPRESS_VERSION' ) ) {
+			return self::error( '"language" and "translation_of" need WPML, which is not active on this site.' );
+		}
+		if ( $source_id && '' === $lang ) {
+			return self::error( '"translation_of" needs a "language".' );
+		}
 		$id = wp_insert_post(
 			wp_slash(
 				array(
@@ -1748,7 +1810,16 @@ class AISA_Tools {
 			return self::error( $id->get_error_message() );
 		}
 		AISA_Audit_Log::record( 'create_post', $id, $in );
-		return array( 'content' => "Created draft {$type} #{$id}: " . get_edit_post_link( $id, 'raw' ) );
+		$note = '';
+		if ( '' !== $lang ) {
+			if ( $source_id ) {
+				$linked = self::wpml_link_group( $source_id, array( $lang => $id ), false, false );
+			} else {
+				$linked = self::wpml_set_language( $id, $lang );
+			}
+			$note = isset( $linked['error'] ) ? ' WARNING: draft created but language not set: ' . $linked['error'] : " Language: {$lang}.";
+		}
+		return array( 'content' => "Created draft {$type} #{$id}: " . get_edit_post_link( $id, 'raw' ) . $note );
 	}
 
 	/**
@@ -1970,6 +2041,179 @@ class AISA_Tools {
 		}
 		AISA_Audit_Log::record( 'trash_post', $id, $in );
 		return array( 'content' => "Restored #{$id} from the trash (status: " . get_post_status( $id ) . ')' );
+	}
+
+	/**
+	 * The WPML group of a post in the get_post_translations format.
+	 *
+	 * @param int $id Post ID.
+	 * @return array Tool result.
+	 */
+	private static function translations_result( $id ) {
+		return self::get_post_translations( array( 'id' => $id ) );
+	}
+
+	/**
+	 * Set one post's WPML language, keeping its translation group (WPML API).
+	 *
+	 * @param int    $id   Post ID.
+	 * @param string $lang Language code.
+	 * @return array { error } on failure, { language } on success.
+	 */
+	private static function wpml_set_language( $id, $lang ) {
+		$p = get_post( $id );
+		if ( ! $p ) {
+			return array( 'error' => "Post #{$id} not found." );
+		}
+		if ( ! current_user_can( 'edit_post', $id ) ) {
+			return array( 'error' => "Permission denied for post #{$id}." );
+		}
+		$active = array_keys( (array) apply_filters( 'wpml_active_languages', null, 'skip_missing=0' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML's documented filter.
+		if ( ! in_array( $lang, $active, true ) ) {
+			return array( 'error' => "Language '{$lang}' is not active in WPML (active: " . implode( ', ', $active ) . ').' );
+		}
+		$type = 'post_' . $p->post_type;
+		$trid = apply_filters( 'wpml_element_trid', null, $id, $type ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		if ( $trid ) {
+			$other = apply_filters( 'wpml_object_id', $id, $p->post_type, false, $lang ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+			if ( $other && (int) $other !== $id ) {
+				return array( 'error' => "Its translation group already has post #{$other} in '{$lang}'." );
+			}
+		}
+		do_action( // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+			'wpml_set_element_language_details',
+			array(
+				'element_id'           => $id,
+				'element_type'         => $type,
+				'trid'                 => $trid ? $trid : false,
+				'language_code'        => $lang,
+				'source_language_code' => null,
+			)
+		);
+		AISA_Audit_Log::record( 'set_post_language', $id, array( 'language' => $lang ) );
+		return array( 'language' => $lang );
+	}
+
+	/**
+	 * Put posts into the source post's WPML translation group (WPML API).
+	 *
+	 * @param int   $source_id Source post ID (its language is kept).
+	 * @param array $map       Language code => post ID.
+	 * @param bool  $overwrite Detach a different post already holding a language.
+	 * @param bool  $dry       Validate only.
+	 * @return array { error } or { source_language, trid, plan }.
+	 */
+	private static function wpml_link_group( $source_id, array $map, $overwrite, $dry ) {
+		$src = get_post( $source_id );
+		if ( ! $src ) {
+			return array( 'error' => "Source post #{$source_id} not found." );
+		}
+		$type     = 'post_' . $src->post_type;
+		$src_lang = apply_filters( 'wpml_element_language_code', null, array( 'element_id' => $source_id, 'element_type' => $type ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$trid     = apply_filters( 'wpml_element_trid', null, $source_id, $type ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		if ( ! $src_lang || ! $trid ) {
+			return array( 'error' => "Post #{$source_id} is not WPML-managed (is '{$src->post_type}' translatable in WPML settings?)." );
+		}
+		$active = array_keys( (array) apply_filters( 'wpml_active_languages', null, 'skip_missing=0' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$plan   = array();
+		$detach = array();
+		foreach ( $map as $lang => $tid ) {
+			$lang = sanitize_key( $lang );
+			$tid  = (int) $tid;
+			if ( ! in_array( $lang, $active, true ) ) {
+				return array( 'error' => "Language '{$lang}' is not active in WPML (active: " . implode( ', ', $active ) . ').' );
+			}
+			if ( $lang === $src_lang ) {
+				return array( 'error' => "'{$lang}' is the source post's own language." );
+			}
+			$t = get_post( $tid );
+			if ( ! $t ) {
+				return array( 'error' => "Post #{$tid} not found." );
+			}
+			if ( $t->post_type !== $src->post_type ) {
+				return array( 'error' => "Post #{$tid} is a '{$t->post_type}', the source is a '{$src->post_type}'." );
+			}
+			if ( ! current_user_can( 'edit_post', $tid ) ) {
+				return array( 'error' => "Permission denied for post #{$tid}." );
+			}
+			$existing = apply_filters( 'wpml_object_id', $source_id, $src->post_type, false, $lang ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+			if ( $existing && (int) $existing !== $tid ) {
+				if ( ! $overwrite ) {
+					return array( 'error' => "The group already has post #{$existing} in '{$lang}'. Pass overwrite=true to detach it." );
+				}
+				$detach[ $lang ] = (int) $existing;
+			}
+			$plan[ $lang ] = $tid;
+		}
+		if ( ! $dry ) {
+			foreach ( $detach as $lang => $old ) {
+				do_action( // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+					'wpml_set_element_language_details',
+					array(
+						'element_id'           => $old,
+						'element_type'         => $type,
+						'trid'                 => false,
+						'language_code'        => $lang,
+						'source_language_code' => null,
+					)
+				);
+			}
+			foreach ( $plan as $lang => $tid ) {
+				do_action( // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+					'wpml_set_element_language_details',
+					array(
+						'element_id'           => $tid,
+						'element_type'         => $type,
+						'trid'                 => $trid,
+						'language_code'        => $lang,
+						'source_language_code' => $src_lang,
+					)
+				);
+				AISA_Audit_Log::record( 'link_translations', $tid, array( 'source' => $source_id, 'language' => $lang ) );
+			}
+		}
+		return array( 'source_language' => $src_lang, 'trid' => (int) $trid, 'plan' => $plan );
+	}
+
+	/**
+	 * Tool: set a post's WPML language.
+	 *
+	 * @param array $in Tool input.
+	 * @return array Tool result.
+	 */
+	private static function set_post_language( array $in ) {
+		if ( ! defined( 'ICL_SITEPRESS_VERSION' ) ) {
+			return self::error( 'WPML is not active on this site.' );
+		}
+		$id = (int) ( $in['id'] ?? 0 );
+		$r  = self::wpml_set_language( $id, sanitize_key( $in['language'] ?? '' ) );
+		return isset( $r['error'] ) ? self::error( $r['error'] ) : self::translations_result( $id );
+	}
+
+	/**
+	 * Tool: link posts as WPML translations of a source post.
+	 *
+	 * @param array $in Tool input.
+	 * @return array Tool result.
+	 */
+	private static function link_translations( array $in ) {
+		if ( ! defined( 'ICL_SITEPRESS_VERSION' ) ) {
+			return self::error( 'WPML is not active on this site.' );
+		}
+		$source_id = (int) ( $in['source_id'] ?? 0 );
+		$map       = is_array( $in['translations'] ?? null ) ? $in['translations'] : array();
+		if ( ! $map ) {
+			return self::error( '"translations" must map language codes to post IDs, e.g. {"es":123}.' );
+		}
+		$dry = (bool) ( $in['dry_run'] ?? false );
+		$r   = self::wpml_link_group( $source_id, $map, (bool) ( $in['overwrite'] ?? false ), $dry );
+		if ( isset( $r['error'] ) ) {
+			return self::error( $r['error'] );
+		}
+		if ( $dry ) {
+			return array( 'content' => self::safe_json_encode( array( 'dry_run' => true, 'would_link' => $r['plan'], 'source_language' => $r['source_language'], 'trid' => $r['trid'] ) ) );
+		}
+		return self::translations_result( $source_id );
 	}
 
 	/**
@@ -2529,8 +2773,9 @@ class AISA_Tools {
 					'status'      => 'pending_approval',
 					'op_id'       => $queued['token'],
 					'approve_url' => $queued['approve_url'],
+					'expires_at'  => $queued['expires_at'],
 					'message'     => 'Nothing has run yet. Tell the user to open approve_url in their own '
-						. 'browser and click Approve, then call check_approval_status with this op_id.',
+						. 'browser and click Approve before expires_at (UTC), then call check_approval_status with this op_id.',
 				)
 			),
 		);
@@ -2554,10 +2799,25 @@ class AISA_Tools {
 		}
 
 		$response = array(
-			'op_id'  => $op->token,
-			'tool'   => $op->tool,
-			'status' => $op->status,
+			'op_id'      => $op->token,
+			'tool'       => $op->tool,
+			'status'     => $op->status,
+			'expires_at' => gmdate( 'c', strtotime( $op->expires_at . ' UTC' ) ),
 		);
+
+		// Say which of the dead ends this is: nobody clicked, a human said no,
+		// or it was approved but the statement itself errored.
+		$meanings = array(
+			'pending'  => 'Waiting for a human to click Approve.',
+			'expired'  => 'Expired without anyone approving or denying it. Nothing ran; queue it again.',
+			'denied'   => 'A human denied it. Nothing ran.',
+			'approved' => 'Approved; execution has not been recorded yet.',
+			'executed' => 'Approved and the statement ran.',
+			'failed'   => 'Approved, but the statement failed (see result.error).',
+		);
+		if ( isset( $meanings[ $op->status ] ) ) {
+			$response['meaning'] = $meanings[ $op->status ];
+		}
 
 		if ( $op->result ) {
 			$response['result'] = json_decode( $op->result, true );
